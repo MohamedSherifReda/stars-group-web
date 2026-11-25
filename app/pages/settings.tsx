@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
-import TermsAndConditions from './terms-conditions';
-import PrivacyPolicy from './privacy-policy';
+import TermsAndConditions from '@features/terms/TermsView';
+import PrivacyPolicy from '@features/terms/PrivacyPolicyView';
 import ChangePasswordForm from '@features/settings/components/ChangePasswordForm';
 import FeedbackVisibilityControl from '@features/settings/components/FeedbackVisibilityControl';
 const SettingsPage = () => {

@@ -2,8 +2,6 @@ import { useAuthStore } from 'infrastructure/store/auth';
 import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router';
 import { Sidebar } from './Sidebar';
-import PrivacyPolicy from '~/pages/privacy-policy';
-import TermsAndConditions from '~/pages/terms-conditions';
 
 
 const protectedRoutes = [
@@ -21,6 +19,10 @@ const protectedRoutes = [
 export const isProtectedRoute = (path: string) => {
   return protectedRoutes.includes(path);
 };
+
+// Open to everyone, signed in or not. Rendered straight from the server (no session check first) so
+// crawlers without JavaScript, such as Meta's privacy-policy check, see the full text.
+const publicRoutes = ['/privacy-policy', '/terms-and-conditions'];
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -53,6 +55,10 @@ const ProtectedRoutes: React.FC<ProtectedRouteProps> = ({ children }) => {
     };
   }, [user, currentRoute]);
 
+  if (publicRoutes.includes(currentRoute)) {
+    return <>{children}</>;
+  }
+
   if (status !== 'ready') {
     return (
       <main className="flex h-screen items-center justify-center bg-gray-50">
@@ -81,13 +87,6 @@ const ProtectedRoutes: React.FC<ProtectedRouteProps> = ({ children }) => {
         </div>
       </div>
     );
-  }
-  if (currentRoute === '/privacy-policy') {
-    return <PrivacyPolicy />;
-  }
-
-  if (currentRoute === '/terms-and-conditions') {
-    return <TermsAndConditions />;
   }
   if (!user && isProtectedRoute(currentRoute)) {
     return <Navigate to="/auth/login" replace />;
