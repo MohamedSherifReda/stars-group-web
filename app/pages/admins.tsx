@@ -2,17 +2,17 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
-import { KeyRound, Mail, RotateCw, UserPlus, X } from 'lucide-react';
+import { KeyRound, Mail, RotateCw, ShieldCheck, ShieldOff, UserPlus, X } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@ui/common/card';
 import { Badge } from '@ui/common/badge';
 import { Button } from '@ui/common/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@ui/common/table';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@ui/common/dialog';
-import { cmsUsersApi, type CmsUser } from '@features/cms-users/cms-users.apis';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@ui/common/dialog';
+import { cmsUsersApi, type CmsRole, type CmsUser } from '@features/cms-users/cms-users.apis';
 import InviteUserDialog, { InviteLinkNotice } from '@features/cms-users/components/InviteUserDialog';
 import SetPasswordDialog from '@features/cms-users/components/SetPasswordDialog';
 import { apiErrorMessage } from '@utils/password';
-import { useAuthStore } from 'infrastructure/store/auth';
+import { useAuthStore, useIsSuperAdmin } from 'infrastructure/store/auth';
 import serveAdminsMeta from '~/meta/serveAdminsMeta';
 
 export const meta = serveAdminsMeta;
@@ -25,6 +25,8 @@ export default function Admins() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [passwordFor, setPasswordFor] = useState<CmsUser | null>(null);
   const [resentLink, setResentLink] = useState<string | null>(null);
+  const isSuperAdmin = useIsSuperAdmin();
+  const [roleChange, setRoleChange] = useState<{ user: CmsUser; to: CmsRole } | null>(null);
 
   const users = useQuery({
     queryKey: ['cms-users'],
@@ -43,6 +45,19 @@ export default function Admins() {
       else if (res.data.invite_link) setResentLink(res.data.invite_link);
     },
     onError: (e: any) => toast.error(apiErrorMessage(e, 'Failed to resend invitation')),
+  });
+  const changeRole = useMutation({
+    mutationFn: ({ id, to }: { id: number; to: CmsRole }) => cmsUsersApi.setRole(id, to),
+    onSuccess: (_res, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['cms-users'] });
+      toast.success(vars.to === 'super_admin' ? 'Now a Super Admin' : 'Now a regular Admin');
+      setRoleChange(null);
+    },
+    onError: (e: any) => {
+      // e.g. "The last Super Admin cannot be deleted or demoted" (403 with the server's message)
+      toast.error(apiErrorMessage(e, 'Failed to change the role'));
+      setRoleChange(null);
+    },
   });
   const revoke = useMutation({
     mutationFn: (id: number) => cmsUsersApi.revokeInvitation(id),
@@ -83,6 +98,7 @@ export default function Admins() {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Phone</TableHead>
+                  <TableHead>Role</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -90,6 +106,9 @@ export default function Admins() {
               <TableBody>
                 {(users.data ?? []).map((u) => {
                   const isSelf = u.id === me?.id;
+                  const targetIsSuper = u.cms_role === 'super_admin';
+                  // Only a Super Admin may change a Super Admin's password (the API enforces it too)
+                  const passwordLocked = targetIsSuper && !isSuperAdmin;
                   return (
                     <TableRow key={u.id}>
                       <TableCell>
@@ -97,19 +116,39 @@ export default function Admins() {
                       </TableCell>
                       <TableCell>{u.email || '-'}</TableCell>
                       <TableCell>{u.phone_number || '-'}</TableCell>
+                      <TableCell>
+                        {targetIsSuper ? <Badge>Super Admin</Badge> : <Badge variant="secondary">Admin</Badge>}
+                      </TableCell>
                       <TableCell>{fmt(u.created_at)}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="flex flex-wrap justify-end gap-2">
                         <Button
                           variant="outline"
                           size="sm"
                           className="gap-2"
-                          disabled={isSelf}
-                          title={isSelf ? 'Use My account in Settings to change your own password' : undefined}
+                          disabled={isSelf || passwordLocked}
+                          title={
+                            isSelf
+                              ? 'Use My account in Settings to change your own password'
+                              : passwordLocked
+                                ? 'Only a Super Admin can change a Super Admin password'
+                                : undefined
+                          }
                           onClick={() => setPasswordFor(u)}
                         >
                           <KeyRound className="h-4 w-4" />
                           Set password
                         </Button>
+                        {isSuperAdmin && !isSelf && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="gap-2"
+                            onClick={() => setRoleChange({ user: u, to: targetIsSuper ? 'admin' : 'super_admin' })}
+                          >
+                            {targetIsSuper ? <ShieldOff className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}
+                            {targetIsSuper ? 'Make admin' : 'Make super admin'}
+                          </Button>
+                        )}
                       </TableCell>
                     </TableRow>
                   );
@@ -187,6 +226,30 @@ export default function Admins() {
 
       <InviteUserDialog open={inviteOpen} onOpenChange={setInviteOpen} />
       <SetPasswordDialog user={passwordFor} onClose={() => setPasswordFor(null)} />
+
+      <Dialog open={!!roleChange} onOpenChange={(o) => !o && !changeRole.isPending && setRoleChange(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{roleChange?.to === 'super_admin' ? 'Make Super Admin?' : 'Make regular Admin?'}</DialogTitle>
+            <DialogDescription>
+              {roleChange?.to === 'super_admin'
+                ? `${roleChange?.user.name || roleChange?.user.email} will be able to change Super Admin passwords, delete Super Admins and manage roles.`
+                : `${roleChange?.user.name || roleChange?.user.email} will lose Super Admin rights.`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" disabled={changeRole.isPending} onClick={() => setRoleChange(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={changeRole.isPending}
+              onClick={() => roleChange && changeRole.mutate({ id: roleChange.user.id, to: roleChange.to })}
+            >
+              {changeRole.isPending ? 'Saving...' : 'Confirm'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!resentLink} onOpenChange={(o) => !o && setResentLink(null)}>
         <DialogContent>

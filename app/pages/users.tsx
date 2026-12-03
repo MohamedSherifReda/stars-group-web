@@ -28,7 +28,7 @@ import UsersFilters from '@features/user/components/UsersFilters';
 import ExportToExcel from '@ui/common/ExportToExcel/ExportToExcel';
 import { usersCols } from '@features/user/UserCols';
 import type { User } from 'core/types/user.types';
-import { useIsAdmin } from 'infrastructure/store/auth';
+import { useIsAdmin, useIsSuperAdmin } from 'infrastructure/store/auth';
 
 import { getAllExportedToExcelUsers } from '@features/user/helpers';
 
@@ -44,6 +44,7 @@ export default function Users() {
   const [deleteUserId, setDeleteUserId] = useState<number | null>(null);
   // Destructive UI only for a server-confirmed admin (the API enforces this too)
   const isAdmin = useIsAdmin();
+  const isSuperAdmin = useIsSuperAdmin();
   const {
     data: users = { data: [], meta: { total: 0, skip: 0, take: 0 } },
     isLoading: isUsersLoading,
@@ -107,9 +108,11 @@ export default function Users() {
     },
     onError: (error: any) => {
       toast.error(
-        error.response?.status === 403 || error.response?.status === 401
+        error.response?.status === 401
           ? 'Incorrect password or not authorized'
-          : error.response?.data?.message || 'Failed to delete user'
+          : error.response?.status === 403
+            ? error.response?.data?.message || 'Incorrect password or not authorized'
+            : error.response?.data?.message || 'Failed to delete user'
       );
     },
     onSettled: () => queryClient.getMutationCache().clear(),
@@ -140,6 +143,8 @@ export default function Users() {
         header: 'Actions',
         cell: ({ row }) => {
           const user = row.original;
+          // Only a Super Admin may delete a Super Admin (the API enforces it too)
+          if ((user as any).cms_role === 'super_admin' && !isSuperAdmin) return null;
           return (
             <DeleteItemAlert
               isDeleting={deleteUserMutation.isPending}
@@ -167,7 +172,7 @@ export default function Users() {
       });
     }
     return freshCols;
-  }, [deleteUserId, deleteUserMutation.isPending, setDeleteUserId, isAdmin]);
+  }, [deleteUserId, deleteUserMutation.isPending, setDeleteUserId, isAdmin, isSuperAdmin]);
 
   const handleApplyFilters = () => {
     setAppliedFilters(tempFilters);

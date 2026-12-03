@@ -9,6 +9,8 @@ export interface User {
   de_square_token: string;
   de_square_token_expire_at: string;
   role: string;
+  /** CMS role of an admin: 'super_admin' | 'admin' (null for app users). Always from the server. */
+  cms_role?: 'super_admin' | 'admin' | null;
   rank: any;
   birthdate: any;
   pending_phone_number: any;
