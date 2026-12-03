@@ -155,6 +155,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 /** True only when the server said this session belongs to an admin. */
 export const useIsAdmin = () => useAuthStore((s) => s.isAuthenticated && s.role === 'admin');
 
+/** True only for a server-confirmed Super Admin (the API enforces every super-admin rule again). */
+export const useIsSuperAdmin = () =>
+  useAuthStore((s) => s.isAuthenticated && s.role === 'admin' && s.user?.cms_role === 'super_admin');
+
 if (typeof window !== 'undefined') {
   // Any 401 from the API means the session is gone: drop all local state
   setUnauthorizedHandler(() => {

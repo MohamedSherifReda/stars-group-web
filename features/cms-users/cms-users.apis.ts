@@ -1,11 +1,14 @@
 import api from '@utils/api';
 
+export type CmsRole = 'super_admin' | 'admin';
+
 export interface CmsUser {
   id: number;
   name: string | null;
   email: string | null;
   phone_number: string | null;
   is_logged_in: boolean;
+  cms_role: CmsRole;
   created_at: string;
   updated_at: string;
 }
@@ -34,6 +37,8 @@ export const cmsUsersApi = {
   resendInvitation: (id: number) =>
     api.post<InvitationDelivery>(`/cms-users/invitations/${id}/resend`),
   revokeInvitation: (id: number) => api.delete(`/cms-users/invitations/${id}`),
+  // Super admin only; the API refuses to demote the last super admin
+  setRole: (id: number, cms_role: CmsRole) => api.patch(`/cms-users/${id}/role`, { cms_role }),
   // current_password is the signed-in admin's own password (step-up)
   setPassword: (id: number, body: { password: string; current_password: string }) =>
     api.patch(`/cms-users/${id}/password`, body),
