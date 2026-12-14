@@ -13,6 +13,7 @@ export default [
   route('/notifications', 'pages/notifications.tsx'),
   route('/privacy-policy', 'pages/privacy-policy.tsx'),
   route('/terms-and-conditions', 'pages/terms-conditions.tsx'),
+  route('/data-deletion', 'pages/data-deletion.tsx'),
   route('/contact-us', 'pages/contact-us.tsx'),
   route('/settings', 'pages/settings.tsx'),
   route('/user-feedback', 'pages/user-feedback.tsx'),

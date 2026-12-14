@@ -22,7 +22,7 @@ export const isProtectedRoute = (path: string) => {
 
 // Open to everyone, signed in or not. Rendered straight from the server (no session check first) so
 // crawlers without JavaScript, such as Meta's privacy-policy check, see the full text.
-const publicRoutes = ['/privacy-policy', '/terms-and-conditions'];
+const publicRoutes = ['/privacy-policy', '/terms-and-conditions', '/data-deletion'];
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
